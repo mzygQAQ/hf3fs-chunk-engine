@@ -10,7 +10,7 @@
 - **为什么能独立**：3FS 整体编译要求 Clang 18 + Rust 1.95+，构建链路很重；但 `chunk_engine` 本身是一个纯 Rust crate，24 个直接依赖全部来自 crates.io，不依赖 3FS 内任何其他 Rust crate，也不依赖 3FS 的 C++ 源码。其 `build.rs` 仅调用 `cxx_build::bridge("src/cxx.rs")`，`cxx::bridge` 里只有 `extern "Rust"`（导出接口给 3FS 的 C++ 层调用），没有反向的 `extern "C++"` 依赖。
 - **抽离时的最小改动**（尽量保持与上游一致）：
   1. 仅修改 `Cargo.toml` 三处元数据：增加 `[workspace]` 使其自成项目根，把 `authors.workspace` / `license.workspace` 替换为字面值；`[package] name` 仍为 `chunk_engine`，**源码零改动**。
-  2. 附带从 3FS 根目录复制并裁剪的 `Cargo.lock`。这一步是必需的：`crc-fast 1.10.0` 依赖的 `spin 0.10.0` 已被 crates.io yank，没有 lock 从零解析会报 `version 0.10.0 is yanked`。
+  2. 附带从 3FS 根目录复制并裁剪的 `Cargo.lock`，并把其中已被 crates.io yank 的 `spin 0.10.0` 升级为未 yank 的 `spin 0.10.1`（`crc-fast 1.10.0` 要求 `spin = "^0.10.0"`，兼容 0.10.1）。因此无论在线、离线还是作为 Git 依赖从零解析，都不会再遇到 `version 0.10.0 is yanked` 错误。
   3. 原英文 README 移至 `docs/UPSTREAM_README.md`，本文件改为中文说明；另附上游 `LICENSE`。
 - **验证结果**：`cargo check --offline --lib` 通过；`cargo test --offline` 全量通过（392 passed / 0 failed / 1 ignored，23 个测试套件）。`src/`、`examples/`、`tests/`、`benches/` 与上游逐文件一致（`diff -rq` 无差异）。
 
@@ -43,7 +43,7 @@
 chunk_engine = { path = "../hf3fs-chunk-engine" }
 ```
 
-也可通过 Git 依赖引入。但需注意：Cargo 不会使用被依赖仓库的 `Cargo.lock`，而 `crc-fast 1.10.0` 依赖的 `spin 0.10.0` 已被 yank，因此新项目从零解析可能失败；推荐优先使用 `path` 依赖，或先 clone 本仓库到本地再以 `path` 引用。
+也可直接通过 Git 依赖引入，从零解析会自动选用未 yank 的 `spin 0.10.1`，无需额外配置 `patch` 或携带本仓库的 `Cargo.lock`。
 
 ```toml
 [dependencies]
